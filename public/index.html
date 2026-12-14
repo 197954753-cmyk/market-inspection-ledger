@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#007f3d" />
+    <meta name="description" content="市场督察违规违纪台账查询与处分规则辅助看板" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>市场督察台账看板</title>
+  </head>
+  <body>
+    <div id="login-view" class="login-shell">
+      <div class="login-brand">
+        <div class="brand-mark">督</div>
+        <div>
+          <p class="eyebrow">MARKET INSPECTION</p>
+          <h1>市场督察台账看板</h1>
+        </div>
+      </div>
+      <div class="login-card">
+        <p class="eyebrow">受保护数据</p>
+        <h2>输入访问密码</h2>
+        <p class="muted">台账数据加密存储，密码正确后才能解密查阅。</p>
+        <form id="login-form">
+          <label for="password">访问密码</label>
+          <div class="password-row">
+            <input
+              id="password"
+              type="password"
+              inputmode="text"
+              autocomplete="current-password"
+              placeholder="请输入密码"
+              required
+            />
+            <button id="toggle-password" class="icon-button" type="button" aria-label="显示密码">显示</button>
+          </div>
+          <p id="login-error" class="error-text" role="alert" hidden></p>
+          <button id="login-button" class="primary-button" type="submit">进入看板</button>
+        </form>
+        <p class="login-policy">
+          依据《金徽酒股份有限公司员工违规违纪管理办法（试行）》<br />
+          金徽酒股份〔2025〕102号
+        </p>
+      </div>
+    </div>
+
+    <div id="app-view" class="app-shell" hidden>
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="市场督察台账首页">
+          <span class="brand-mark small">督</span>
+          <span>
+            <strong>市场督察台账</strong>
+            <small id="source-period">2026年度</small>
+          </span>
+        </a>
+        <nav class="main-nav" aria-label="主要功能">
+          <button class="nav-button active" data-view="cases">案件台账</button>
+          <button class="nav-button" data-view="people">人员累计</button>
+        </nav>
+        <div class="topbar-actions">
+          <button id="install-button" class="ghost-button" type="button" hidden>安装到设备</button>
+          <button id="logout-button" class="ghost-button" type="button">退出</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div>
+            <p class="eyebrow">2026 MARKET COMPLIANCE</p>
+            <h1>违规违纪处理一览</h1>
+            <p id="last-updated" class="muted"></p>
+          </div>
+          <div id="stat-grid" class="stat-grid"></div>
+        </section>
+
+        <section class="filters-panel" aria-label="筛选条件">
+          <div class="filter-heading">
+            <div>
+              <p class="eyebrow">FILTER</p>
+              <h2>快速筛选</h2>
+            </div>
+            <button id="clear-filters" class="text-button" type="button">清空条件</button>
+          </div>
+          <div class="filter-grid">
+            <label>
+              公司/区域
+              <select id="company-filter">
+                <option value="">全部公司</option>
+              </select>
+            </label>
+            <label>
+              人员类型
+              <select id="role-filter">
+                <option value="">全部人员</option>
+                <option value="dealer">经销商</option>
+                <option value="regional_manager">大区经理</option>
+                <option value="salesperson">业务员</option>
+                <option value="management">管理人员</option>
+                <option value="executive">高管</option>
+                <option value="other">其他</option>
+              </select>
+            </label>
+            <label>
+              被处理人
+              <input id="person-filter" list="person-options" placeholder="姓名或单位" />
+              <datalist id="person-options"></datalist>
+            </label>
+            <label>
+              处分类型
+              <select id="sanction-filter">
+                <option value="">全部处分</option>
+                <option value="1">通报批评</option>
+                <option value="2">书面警告</option>
+                <option value="3">降职（级）、降薪</option>
+                <option value="4">辞退</option>
+                <option value="-1">其他/需人工确认</option>
+              </select>
+            </label>
+            <label class="search-field">
+              全文检索
+              <input id="search-filter" type="search" placeholder="文号、问题、处理决定、备注" />
+            </label>
+          </div>
+          <div id="active-filter-summary" class="active-filter-summary"></div>
+        </section>
+
+        <section id="cases-view" class="content-view">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CASE LEDGER</p>
+              <h2>案件台账</h2>
+            </div>
+            <p id="case-result-count" class="result-count"></p>
+          </div>
+          <div class="table-shell desktop-only">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>公司/区域</th>
+                  <th>文号</th>
+                  <th>违规违纪问题</th>
+                  <th>被处理人</th>
+                  <th>处分</th>
+                  <th>罚款/退赔</th>
+                </tr>
+              </thead>
+              <tbody id="case-table-body"></tbody>
+            </table>
+          </div>
+          <div id="case-card-list" class="mobile-card-list mobile-only"></div>
+          <div id="case-pagination" class="pagination" hidden>
+            <button id="case-prev" class="ghost-button" type="button">上一页</button>
+            <span id="case-page-info"></span>
+            <button id="case-next" class="ghost-button" type="button">下一页</button>
+          </div>
+          <div id="case-empty" class="empty-state" hidden>
+            <strong>没有符合条件的案件</strong>
+            <span>尝试清空筛选条件或更换关键词。</span>
+          </div>
+        </section>
+
+        <section id="people-view" class="content-view" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">PERSON PROFILE</p>
+              <h2>人员累计</h2>
+            </div>
+            <p id="people-result-count" class="result-count"></p>
+          </div>
+          <div class="table-shell desktop-only">
+            <table>
+              <thead>
+                <tr>
+                  <th>被处理人</th>
+                  <th>身份</th>
+                  <th>记录数</th>
+                  <th>最高处分</th>
+                  <th>罚款</th>
+                  <th>退赔</th>
+                  <th>规则提示</th>
+                </tr>
+              </thead>
+              <tbody id="people-table-body"></tbody>
+            </table>
+          </div>
+          <div id="people-card-list" class="mobile-card-list mobile-only"></div>
+          <div id="people-pagination" class="pagination" hidden>
+            <button id="people-prev" class="ghost-button" type="button">上一页</button>
+            <span id="people-page-info"></span>
+            <button id="people-next" class="ghost-button" type="button">下一页</button>
+          </div>
+          <div id="people-empty" class="empty-state" hidden>
+            <strong>没有符合条件的人员</strong>
+            <span>尝试清空筛选条件或更换关键词。</span>
+          </div>
+        </section>
+      </main>
+
+      <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+      <aside id="detail-drawer" class="detail-drawer" aria-hidden="true" aria-label="详情">
+        <button id="drawer-close" class="drawer-close" type="button" aria-label="关闭详情">关闭</button>
+        <div id="drawer-content"></div>
+      </aside>
+    </div>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>

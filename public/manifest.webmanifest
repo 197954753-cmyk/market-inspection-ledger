@@ -1,0 +1,18 @@
+{
+  "name": "市场督察台账看板",
+  "short_name": "督察台账",
+  "description": "违规违纪台账查询与处分规则辅助看板",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#007f3d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
