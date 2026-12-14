@@ -149,7 +149,6 @@ function hydrate() {
     .map((person) => `<option value="${escapeHtml(person.name)}"></option>`)
     .join("");
   el("source-period").textContent = `${state.data.sourceYear}年度台账`;
-  el("hero-summary-note").textContent = `${state.data.sourceYear}年度台账`;
   el("last-updated").textContent = `数据更新：${formatDateTime(state.data.generatedAt)} · 来源：${state.data.sourceFile}`;
   renderAll();
 }
