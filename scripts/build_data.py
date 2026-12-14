@@ -144,6 +144,32 @@ def split_names(value):
     return parts or [text]
 
 
+def infer_name_from_result(result):
+    text = compact_name(result)
+    candidates = []
+    patterns = [
+        r"([\u4e00-\u9fa5]{2,4})(?:予以|给予)(?:辞退|书面警告|通报批评|降职|降级|降薪|警告)",
+        r"对([\u4e00-\u9fa5]{2,4})给予(?:辞退|书面警告|通报批评|降职|降级|降薪|警告)",
+    ]
+    for pattern in patterns:
+        candidates.extend(re.findall(pattern, text))
+    ignored = {
+        "公司",
+        "员工",
+        "人员",
+        "本人",
+        "亲属",
+        "相关",
+        "下级",
+        "管理",
+        "业务员",
+        "经销商",
+        "负责人",
+    }
+    unique = list(dict.fromkeys(name for name in candidates if name not in ignored))
+    return unique[0] if len(unique) == 1 else ""
+
+
 def classify_sanction(result):
     text = clean(result)
     if not text or text in {"/", "-", "—"}:
@@ -187,10 +213,14 @@ def add_persons(case, row, combined_context, source_year):
     row_results = []
     for category, label, name_col, result_col, fine_col, compensation_col in PERSON_COLUMNS:
         raw_name = row[name_col - 1]
-        names = split_names(raw_name)
-        if not names:
-            continue
         raw_result = row[result_col - 1] if result_col else ""
+        names = split_names(raw_name)
+        inferred_name = ""
+        if not names:
+            inferred_name = infer_name_from_result(raw_result)
+            if not inferred_name:
+                continue
+            names = [inferred_name]
         if clean(raw_result) and clean(raw_result) not in {"/", "-", "—"}:
             row_results.append(clean(raw_result))
             if clean(raw_result) not in case["decisionParts"]:
@@ -217,6 +247,7 @@ def add_persons(case, row, combined_context, source_year):
                     "roleCategory": category,
                     "roleLabel": label,
                     "roleDetail": role_detail,
+                    "nameInferred": bool(inferred_name),
                     "isRegionalManager": bool(
                         category != "dealer"
                         and role_detail in {"大区经理", "大区副经理"}
@@ -229,6 +260,12 @@ def add_persons(case, row, combined_context, source_year):
                     "sourceYear": source_year,
                 }
             )
+            if inferred_name:
+                warning = (
+                    f"{label}姓名列为“/”或为空，依据处理结果补全为“{inferred_name}”。"
+                )
+                if warning not in case["dataWarnings"]:
+                    case["dataWarnings"].append(warning)
 
 
 def parse_workbook(path):
@@ -281,6 +318,7 @@ def parse_workbook(path):
                     "issue": issue,
                     "decisionParts": [],
                     "decision": "",
+                    "dataWarnings": [],
                     "remark": remark,
                     "persons": [],
                 }

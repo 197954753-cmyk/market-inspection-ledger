@@ -513,6 +513,13 @@ function renderCaseDrawer(caseId) {
       <h3 style="margin-top:1.2rem">处理决定</h3>
       <p class="detail-copy">${escapeHtml(item.decision || "—")}</p>
       ${item.remark ? `<h3 style="margin-top:1.2rem">备注</h3><p class="detail-copy">${escapeHtml(item.remark)}</p>` : ""}
+      ${
+        item.dataWarnings?.length
+          ? `<div class="data-warning"><strong>数据校验提示</strong>${item.dataWarnings
+              .map((warning) => `<p>${escapeHtml(warning)}</p>`)
+              .join("")}</div>`
+          : ""
+      }
     </section>
     <section class="detail-section">
       <h3>涉及人员</h3>

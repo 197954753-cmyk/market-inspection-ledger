@@ -782,6 +782,25 @@ tbody tr:last-child td {
   white-space: pre-wrap;
 }
 
+.data-warning {
+  margin-top: 1rem;
+  padding: 0.85rem 0.95rem;
+  border-left: 3px solid #c58a00;
+  background: #fff8e6;
+  color: #6d4b00;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.data-warning strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.data-warning p {
+  margin: 0;
+}
+
 .person-list {
   display: grid;
   gap: 0.65rem;
