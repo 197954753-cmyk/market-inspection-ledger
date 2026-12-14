@@ -8,7 +8,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
-    <title>市场督察台账看板</title>
+    <title>违规违纪处理台账</title>
   </head>
   <body>
     <div id="login-view" class="login-shell">
@@ -16,7 +16,7 @@
         <div class="brand-mark">督</div>
         <div>
           <p class="eyebrow">MARKET INSPECTION</p>
-          <h1>市场督察台账看板</h1>
+          <h1>违规违纪处理台账</h1>
         </div>
       </div>
       <div class="login-card">
@@ -48,10 +48,10 @@
 
     <div id="app-view" class="app-shell" hidden>
       <header class="topbar">
-        <a class="brand" href="#" aria-label="市场督察台账首页">
+        <a class="brand" href="#" aria-label="违规违纪处理台账首页">
           <span class="brand-mark small">督</span>
           <span>
-            <strong>市场督察台账</strong>
+            <strong>违规违纪处理台账</strong>
             <small id="source-period">2026年度</small>
           </span>
         </a>
@@ -67,12 +67,22 @@
 
       <main>
         <section class="hero">
-          <div>
-            <p class="eyebrow">2026 MARKET COMPLIANCE</p>
-            <h1>违规违纪处理一览</h1>
-            <p id="last-updated" class="muted"></p>
+          <div class="hero-copy">
+            <div class="hero-kicker">
+              <span class="hero-rule"></span>
+              市场督察部 · 2026 年度
+            </div>
+            <h1>违规违纪处理总览</h1>
+            <p class="hero-subtitle">案件处理、人员累计与制度升级规则，一屏掌握</p>
+            <p id="last-updated" class="hero-updated"></p>
           </div>
-          <div id="stat-grid" class="stat-grid"></div>
+          <div class="hero-metrics">
+            <div class="hero-metrics-head">
+              <span>DATA OVERVIEW</span>
+              <span id="hero-summary-note">2026年度台账</span>
+            </div>
+            <div id="stat-grid" class="stat-grid"></div>
+          </div>
         </section>
 
         <section class="filters-panel" aria-label="筛选条件">

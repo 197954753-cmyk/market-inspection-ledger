@@ -1,4 +1,4 @@
-const CACHE_NAME = "inspection-dashboard-v1";
+const CACHE_NAME = "inspection-dashboard-v2";
 const SHELL = [
   "./",
   "./index.html",

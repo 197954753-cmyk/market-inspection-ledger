@@ -140,14 +140,16 @@ async function login(password) {
 function hydrate() {
   state.casesById = new Map(state.data.cases.map((item) => [item.id, item]));
   const companies = state.data.companies || [];
-  el("company-filter").insertAdjacentHTML(
-    "beforeend",
-    companies.map((company) => `<option value="${escapeHtml(company)}">${escapeHtml(company)}</option>`).join(""),
-  );
+  el("company-filter").innerHTML =
+    '<option value="">全部公司</option>' +
+    companies
+      .map((company) => `<option value="${escapeHtml(company)}">${escapeHtml(company)}</option>`)
+      .join("");
   el("person-options").innerHTML = (state.data.people || [])
     .map((person) => `<option value="${escapeHtml(person.name)}"></option>`)
     .join("");
   el("source-period").textContent = `${state.data.sourceYear}年度台账`;
+  el("hero-summary-note").textContent = `${state.data.sourceYear}年度台账`;
   el("last-updated").textContent = `数据更新：${formatDateTime(state.data.generatedAt)} · 来源：${state.data.sourceFile}`;
   renderAll();
 }
