@@ -1,6 +1,6 @@
 {
-  "name": "违规违纪处理台账",
-  "short_name": "处理台账",
+  "name": "市场督察部工作台账",
+  "short_name": "督察工作台账",
   "description": "违规违纪台账查询与处分规则辅助看板",
   "start_url": "./",
   "scope": "./",

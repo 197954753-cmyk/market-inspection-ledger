@@ -233,7 +233,7 @@ function activateLedger(ledgerId) {
     renderHierarchyTabs();
   }
 
-  document.title = isCross ? "倒窜货台账" : "违规违纪处理台账";
+  document.title = "市场督察部工作台账";
   el("hero-title").textContent = isCross ? state.data.heroTitle : "违规违纪处理台账";
   el("hero-subtitle").textContent = isCross
     ? state.data.heroSubtitle
@@ -252,14 +252,34 @@ function activateLedger(ledgerId) {
   document.querySelector("#cases-view h2").textContent = isCross ? "处理记录" : "案件台账";
   document.querySelector("#people-view h2").textContent = isCross ? "对象累计" : "人员累计";
 
-  el("person-options").innerHTML = (state.data.people || [])
-    .map((person) => `<option value="${escapeHtml(person.name)}"></option>`)
-    .join("");
+  renderPersonOptions();
   el("source-period").textContent = isCross
     ? `${state.data.sourceYear}年度 · 倒窜货`
     : `${state.data.sourceYear}年度台账`;
   el("last-updated").textContent = `数据更新：${formatDateTime(state.data.generatedAt)} · 来源：${state.data.sourceFile}`;
   renderAll();
+}
+
+function renderPersonOptions() {
+  const people = (state.data?.people || []).filter((person) =>
+    state.filters.role ? personMatchesRole({ ...person, roleCategory: null }, state.filters.role) : true,
+  );
+  el("person-options").innerHTML = people
+    .map((person) => `<option value="${escapeHtml(person.name)}"></option>`)
+    .join("");
+}
+
+function syncPersonOptionsToRole() {
+  renderPersonOptions();
+  const current = state.filters.person;
+  if (!current) return;
+  const allowed = new Set(
+    [...el("person-options").options].map((option) => option.value.toLowerCase()),
+  );
+  if (!allowed.has(current.toLowerCase())) {
+    state.filters.person = "";
+    el("person-filter").value = "";
+  }
 }
 
 function activeFilters() {
@@ -288,6 +308,20 @@ function personMatchesRole(person, role) {
   if (!role) return true;
   if (role === "regional_manager") return person.isRegionalManager;
   return person.roleCategory === role || (person.roleCategories || []).includes(role);
+}
+
+function visibleCasePeople(item) {
+  let people = item.persons || [];
+  if (state.filters.role) {
+    people = people.filter((person) =>
+      personMatchesRole({ ...person, roleCategory: person.roleCategory }, state.filters.role),
+    );
+  }
+  if (state.filters.person) {
+    const needle = state.filters.person.toLowerCase();
+    people = people.filter((person) => person.name.toLowerCase().includes(needle));
+  }
+  return people;
 }
 
 function caseMatches(item) {
@@ -413,7 +447,7 @@ function renderCases(cases) {
   const visibleCases = cases.slice(start, start + state.pageSize.cases);
   el("case-table-body").innerHTML = visibleCases
     .map((item) => {
-      const people = item.persons || [];
+      const people = visibleCasePeople(item);
       const isCross = state.data.kind === "cross_region";
       const amountText = isCross
         ? `${Number(item.quantityTotal || 0).toLocaleString("zh-CN")}箱`
@@ -434,7 +468,7 @@ function renderCases(cases) {
     .join("");
   el("case-card-list").innerHTML = visibleCases
     .map((item) => {
-      const people = (item.persons || []).slice(0, 4).map((person) => person.name).join("、");
+      const people = visibleCasePeople(item).slice(0, 4).map((person) => person.name).join("、");
       return `<button class="case-card" data-case-id="${escapeHtml(item.id)}">
         <header><h3>${escapeHtml(item.company)} · ${formatDate(item.documentDate)}</h3>${caseBadge(item)}</header>
         <p>${escapeHtml(item.issue || "—")}</p>
@@ -1096,6 +1130,7 @@ function bindEvents() {
     const input = el(id);
     input.addEventListener("input", () => {
       state.filters[key] = input.value.trim();
+      if (key === "role") syncPersonOptionsToRole();
       state.pages.cases = 1;
       state.pages.people = 1;
       if (state.data.kind === "cross_region") renderHierarchyTabs();
@@ -1103,6 +1138,7 @@ function bindEvents() {
     });
     input.addEventListener("change", () => {
       state.filters[key] = input.value.trim();
+      if (key === "role") syncPersonOptionsToRole();
       state.pages.cases = 1;
       state.pages.people = 1;
       if (state.data.kind === "cross_region") renderHierarchyTabs();
@@ -1119,6 +1155,7 @@ function bindEvents() {
     });
     state.pages.cases = 1;
     state.pages.people = 1;
+    renderPersonOptions();
     if (state.data.kind === "cross_region") renderHierarchyTabs();
     renderAll();
   });
