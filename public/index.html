@@ -60,6 +60,10 @@
           <button class="nav-button" data-view="people">人员累计</button>
         </nav>
         <div class="topbar-actions">
+          <select id="ledger-switcher" class="ledger-switcher" aria-label="切换台账">
+            <option value="violation">违规违纪台账</option>
+            <option value="cross_region">倒窜货台账</option>
+          </select>
           <button id="install-button" class="ghost-button" type="button" hidden>安装到设备</button>
           <button id="logout-button" class="ghost-button" type="button">退出</button>
         </div>
@@ -72,11 +76,11 @@
               <span class="hero-year">2026</span>
               <span>市场督察部 · 年度台账</span>
             </div>
-            <div class="hero-topnote">违规违纪案件处理数据</div>
+            <div id="hero-topnote" class="hero-topnote">违规违纪案件处理数据</div>
           </div>
           <div class="hero-copy">
-            <h1>违规违纪处理台账</h1>
-            <p class="hero-subtitle">案件处理 · 人员累计 · 处分升级规则</p>
+            <h1 id="hero-title">违规违纪处理台账</h1>
+            <p id="hero-subtitle" class="hero-subtitle">案件处理 · 人员累计 · 处分升级规则</p>
           </div>
           <div id="stat-grid" class="stat-grid"></div>
           <p id="last-updated" class="hero-updated"></p>
@@ -90,8 +94,18 @@
             </div>
             <button id="clear-filters" class="text-button" type="button">清空条件</button>
           </div>
+          <div id="ledger-hierarchy" class="ledger-hierarchy" hidden>
+            <div class="hierarchy-row">
+              <span class="hierarchy-label">公司</span>
+              <div id="company-tabs" class="hierarchy-tabs"></div>
+            </div>
+            <div class="hierarchy-row">
+              <span class="hierarchy-label">处理类型</span>
+              <div id="record-kind-tabs" class="hierarchy-tabs"></div>
+            </div>
+          </div>
           <div class="filter-grid">
-            <label>
+            <label id="company-select-field">
               公司/区域
               <select id="company-filter">
                 <option value="">全部公司</option>
@@ -114,7 +128,7 @@
               <input id="person-filter" list="person-options" placeholder="姓名或单位" />
               <datalist id="person-options"></datalist>
             </label>
-            <label>
+            <label id="sanction-select-field">
               处分类型
               <select id="sanction-filter">
                 <option value="">全部处分</option>
@@ -150,8 +164,8 @@
                   <th>文号</th>
                   <th>违规违纪问题</th>
                   <th>被处理人</th>
-                  <th>处分</th>
-                  <th>罚款/退赔</th>
+                  <th id="case-type-header">处分</th>
+                  <th id="case-amount-header">罚款/退赔</th>
                 </tr>
               </thead>
               <tbody id="case-table-body"></tbody>
@@ -184,10 +198,10 @@
                   <th>被处理人</th>
                   <th>身份</th>
                   <th>记录数</th>
-                  <th>最高处分</th>
-                  <th>罚款</th>
-                  <th>退赔</th>
-                  <th>规则提示</th>
+                  <th id="person-primary-header">最高处分</th>
+                  <th id="person-fine-header">罚款</th>
+                  <th id="person-comp-header">退赔</th>
+                  <th id="person-rule-header">规则提示</th>
                 </tr>
               </thead>
               <tbody id="people-table-body"></tbody>
