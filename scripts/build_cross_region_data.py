@@ -306,7 +306,7 @@ def person_id(name, role):
 
 
 def case_id(sheet, document_number, dealer, row_number):
-    basis = f"{sheet}:{document_number or dealer or row_number}"
+    basis = f"{sheet}:{document_number}:{dealer}:{row_number}"
     digest = hashlib.sha1(basis.encode("utf-8")).hexdigest()[:12]
     return f"c-{digest}"
 
@@ -507,6 +507,32 @@ def add_product(case, product, quantity, sheet_product_line):
     )
 
 
+def validate_links(cases, people):
+    ids = Counter(case["id"] for case in cases)
+    duplicate_ids = [case_id for case_id, count in ids.items() if count > 1]
+    if duplicate_ids:
+        raise ValueError(f"duplicate case ids: {duplicate_ids[:10]}")
+    case_map = {case["id"]: case for case in cases}
+    errors = []
+    for person in people:
+        found = 0
+        for case_id_value in person["caseIds"]:
+            case = case_map.get(case_id_value)
+            if not case:
+                errors.append(f"{person['name']}: missing case {case_id_value}")
+                continue
+            if any(entry["id"] == person["id"] for entry in case["persons"]):
+                found += 1
+            else:
+                errors.append(f"{person['name']}: not present in {case_id_value}")
+        if found != person["caseCount"]:
+            errors.append(
+                f"{person['name']}: caseCount={person['caseCount']} history={found}"
+            )
+    if errors:
+        raise ValueError("invalid person-case links: " + "; ".join(errors[:10]))
+
+
 def parse_workbook(path):
     wb = openpyxl.load_workbook(path, data_only=True, read_only=False)
     year_match = re.search(r"(20\d{2})", Path(path).name)
@@ -698,6 +724,7 @@ def parse_workbook(path):
         record["caseCount"] = len(record["caseIds"])
         normalized_people.append(record)
     normalized_people.sort(key=lambda item: (-item["caseCount"], item["name"]))
+    validate_links(cases, normalized_people)
 
     dealer_names = {case["dealerName"] for case in cases if case["dealerName"]}
     region_names = {
