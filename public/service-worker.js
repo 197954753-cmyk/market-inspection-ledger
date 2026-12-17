@@ -1,4 +1,4 @@
-const CACHE_NAME = "inspection-dashboard-v7";
+const CACHE_NAME = "inspection-dashboard-v8";
 const SHELL = [
   "./",
   "./index.html",
@@ -27,7 +27,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.pathname.endsWith("/data.enc")) {
+  if (url.pathname.endsWith("/data.enc") || url.pathname.endsWith("/data-cross.enc")) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {

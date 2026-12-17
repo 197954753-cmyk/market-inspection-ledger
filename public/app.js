@@ -19,6 +19,8 @@ const state = {
   pageSize: { cases: 20, people: 30 },
   filters: {
     company: "",
+    businessUnit: "",
+    specialType: "",
     role: "",
     person: "",
     sanction: "",
@@ -172,6 +174,8 @@ function activateLedger(ledgerId) {
   state.data = dataset;
   state.filters = {
     company: "",
+    businessUnit: "",
+    specialType: "",
     role: "",
     person: "",
     sanction: "",
@@ -195,6 +199,8 @@ function activateLedger(ledgerId) {
       .join("");
 
   const isCross = state.data.kind === "cross_region";
+  el("assessment-nav").hidden = !isCross;
+  if (!isCross && state.view === "assessment") switchView("cases");
   const roleOptions = isCross
     ? Object.entries(state.data.roleOptions || {})
     : [
@@ -257,6 +263,12 @@ function activateLedger(ledgerId) {
     ? `${state.data.sourceYear}年度 · 倒窜货`
     : `${state.data.sourceYear}年度台账`;
   el("last-updated").textContent = `数据更新：${formatDateTime(state.data.generatedAt)} · 来源：${state.data.sourceFile}`;
+  if (isCross) {
+    if (!el("assessment-date").value) {
+      el("assessment-date").value = localDateString();
+    }
+    renderAssessmentOptions();
+  }
   renderAll();
 }
 
@@ -264,9 +276,18 @@ function renderPersonOptions() {
   const people = (state.data?.people || []).filter((person) =>
     state.filters.role ? personMatchesRole({ ...person, roleCategory: null }, state.filters.role) : true,
   );
-  el("person-options").innerHTML = people
-    .map((person) => `<option value="${escapeHtml(person.name)}"></option>`)
-    .join("");
+  const options = [];
+  for (const person of people) {
+    options.push(`<option value="${escapeHtml(person.name)}"></option>`);
+    if (state.data?.kind === "cross_region" && person.roleCategories?.includes("dealer")) {
+      for (const alias of person.aliases || []) {
+        options.push(
+          `<option value="${escapeHtml(alias)}" label="${escapeHtml(person.name)} · 历史商号"></option>`,
+        );
+      }
+    }
+  }
+  el("person-options").innerHTML = options.join("");
 }
 
 function syncPersonOptionsToRole() {
@@ -302,6 +323,33 @@ function renderHierarchyTabs() {
         `<button class="hierarchy-tab ${state.filters.sanction === kind ? "active" : ""}" data-kind-tab="${escapeHtml(kind)}" type="button">${escapeHtml(kind || "全部类型")}</button>`,
     )
     .join("");
+  const units =
+    state.data.businessUnitOptionsByCompany?.[state.filters.company] || [];
+  if (state.filters.businessUnit && !units.includes(state.filters.businessUnit)) {
+    state.filters.businessUnit = "";
+  }
+  el("business-unit-hierarchy").hidden = units.length === 0;
+  el("business-unit-tabs").innerHTML = units.length
+    ? [
+        `<button class="hierarchy-tab ${!state.filters.businessUnit ? "active" : ""}" data-business-unit-tab="" type="button">全部事业部</button>`,
+        ...units.map(
+          (unit) =>
+            `<button class="hierarchy-tab ${state.filters.businessUnit === unit ? "active" : ""}" data-business-unit-tab="${escapeHtml(unit)}" type="button">${escapeHtml(unit.replace("产品事业部", ""))}</button>`,
+        ),
+      ].join("")
+    : "";
+  const specialTypes = state.data.specialTypes || [];
+  if (state.filters.specialType && !specialTypes.includes(state.filters.specialType)) {
+    state.filters.specialType = "";
+  }
+  el("special-type-hierarchy").hidden = specialTypes.length === 0;
+  el("special-type-tabs").innerHTML = [
+    `<button class="hierarchy-tab ${!state.filters.specialType ? "active" : ""}" data-special-type-tab="" type="button">全部记录</button>`,
+    ...specialTypes.map(
+      (type) =>
+        `<button class="hierarchy-tab ${state.filters.specialType === type ? "active" : ""}" data-special-type-tab="${escapeHtml(type)}" type="button">${escapeHtml(type.replace("倒窜货", ""))}</button>`,
+    ),
+  ].join("");
 }
 
 function personMatchesRole(person, role) {
@@ -319,22 +367,38 @@ function visibleCasePeople(item) {
   }
   if (state.filters.person) {
     const needle = state.filters.person.toLowerCase();
-    people = people.filter((person) => person.name.toLowerCase().includes(needle));
+    people = people.filter((person) =>
+      [
+        person.name,
+        ...(person.aliases || []),
+        ...(person.ownerNames || []),
+      ].some((value) => value.toLowerCase().includes(needle)),
+    );
   }
   return people;
 }
 
 function caseMatches(item) {
-  const { company, role, person, sanction, query } = state.filters;
+  const { company, businessUnit, specialType, role, person, sanction, query } = state.filters;
   const isCross = state.data.kind === "cross_region";
   if (company && item.company !== company) return false;
+  if (businessUnit && item.businessUnit !== businessUnit) return false;
+  if (specialType && item.specialType !== specialType) return false;
   if (query) {
     const haystack = `${item.searchText || ""} ${item.documentName || ""} ${item.documentNumber || ""}`.toLowerCase();
     if (!haystack.includes(query.toLowerCase())) return false;
   }
   if (person) {
     const needle = person.toLowerCase();
-    if (!(item.persons || []).some((p) => p.name.toLowerCase().includes(needle))) return false;
+    if (
+      !(item.persons || []).some((p) =>
+        [p.name, ...(p.aliases || []), ...(p.ownerNames || [])].some((value) =>
+          value.toLowerCase().includes(needle),
+        ),
+      )
+    ) {
+      return false;
+    }
   }
   if (role && !(item.persons || []).some((p) => personMatchesRole(p, role))) return false;
   if (sanction) {
@@ -352,12 +416,22 @@ function relatedCases(person) {
 }
 
 function personMatches(person) {
-  const { company, role, person: personQuery, sanction, query } = state.filters;
+  const { company, businessUnit, specialType, role, person: personQuery, sanction, query } = state.filters;
   const isCross = state.data.kind === "cross_region";
-  if (personQuery && !person.name.toLowerCase().includes(personQuery.toLowerCase())) return false;
+  if (personQuery) {
+    const needle = personQuery.toLowerCase();
+    const terms = [person.name, ...(person.aliases || []), ...(person.ownerNames || [])];
+    if (!terms.some((value) => value.toLowerCase().includes(needle))) return false;
+  }
   if (role && !personMatchesRole({ ...person, roleCategory: null }, role)) return false;
   const cases = relatedCases(person);
   if (company && !cases.some((item) => item.company === company)) return false;
+  if (businessUnit && !cases.some((item) => item.businessUnit === businessUnit)) {
+    return false;
+  }
+  if (specialType && !cases.some((item) => item.specialType === specialType)) {
+    return false;
+  }
   if (sanction) {
     if (isCross) {
       if (!cases.some((item) => item.recordKind === sanction)) return false;
@@ -423,6 +497,8 @@ function renderStats(cases) {
 function renderFilterSummary() {
   const labels = [];
   if (state.filters.company) labels.push(`公司：${state.filters.company}`);
+  if (state.filters.businessUnit) labels.push(`事业部：${state.filters.businessUnit}`);
+  if (state.filters.specialType) labels.push(`专项：${state.filters.specialType}`);
   if (state.filters.role) labels.push(`身份：${roleLabel(state.filters.role)}`);
   if (state.filters.person) labels.push(`被处理人：${state.filters.person}`);
   if (state.filters.sanction) {
@@ -454,7 +530,7 @@ function renderCases(cases) {
         : `${formatMoney(item.fineTotal)} / ${formatMoney(item.compensationTotal)}`;
       return `<tr data-case-id="${escapeHtml(item.id)}">
         <td>${formatDate(item.documentDate)}</td>
-        <td>${escapeHtml(item.company)}<br><small>${escapeHtml(item.sourceSheet)}</small></td>
+        <td>${escapeHtml(item.company)}<br><small>${escapeHtml([item.sourceSheet, isCross ? (item.businessUnit || item.calculationUnit) : "", isCross && item.dealerSelfSale ? "经销商自销" : "", isCross && item.specialType ? `${item.specialType}${item.specialSubtype ? `·${item.specialSubtype}` : ""}` : ""].filter(Boolean).join(" · "))}</small></td>
         <td>${escapeHtml(item.documentNumber || "—")}</td>
         <td><span class="case-issue">${escapeHtml(item.issue || "—")}</span></td>
         <td><div class="person-chips">${people
@@ -472,7 +548,7 @@ function renderCases(cases) {
       return `<button class="case-card" data-case-id="${escapeHtml(item.id)}">
         <header><h3>${escapeHtml(item.company)} · ${formatDate(item.documentDate)}</h3>${caseBadge(item)}</header>
         <p>${escapeHtml(item.issue || "—")}</p>
-        <div class="card-meta"><span class="person-chip">${escapeHtml(people || "—")}</span><span class="person-chip">${escapeHtml(item.documentNumber || "文号未识别")}</span></div>
+        <div class="card-meta"><span class="person-chip">${escapeHtml(people || "—")}</span>${state.data.kind === "cross_region" ? `<span class="person-chip">${escapeHtml(item.businessUnit || item.calculationUnit)}</span>` : ""}${state.data.kind === "cross_region" && item.dealerSelfSale ? '<span class="person-chip">经销商自销</span>' : ""}${state.data.kind === "cross_region" && item.specialType ? `<span class="person-chip">${escapeHtml(`${item.specialType}${item.specialSubtype ? `·${item.specialSubtype}` : ""}`)}</span>` : ""}<span class="person-chip">${escapeHtml(item.documentNumber || "文号未识别")}</span></div>
       </button>`;
     })
     .join("");
@@ -507,6 +583,9 @@ function renderPeople(people) {
           0,
         );
         const companies = [...new Set(cases.map((item) => item.company))];
+        const unitSummary = Object.entries(person.businessUnitCounts || {})
+          .map(([unit, count]) => `${unit.replace("产品事业部", "")}${count}次`)
+          .join(" / ");
         return `<tr data-person-id="${escapeHtml(person.id)}">
           <td><strong>${escapeHtml(person.name)}</strong></td>
           <td>${escapeHtml(pluralRoleDisplay(person))}</td>
@@ -514,7 +593,7 @@ function renderPeople(people) {
           <td><span class="rule-flag">${escapeHtml(kinds.join(" / ") || "记录")}</span></td>
           <td>${quantity ? `${quantity.toLocaleString("zh-CN")}箱` : "—"}</td>
           <td>${escapeHtml(companies.slice(0, 2).join("、") || "—")}</td>
-          <td><span class="rule-flag">${escapeHtml(flag)}</span></td>
+          <td><span class="rule-flag">${escapeHtml(unitSummary || flag)}</span></td>
         </tr>`;
       }
       return `<tr data-person-id="${escapeHtml(person.id)}">
@@ -533,10 +612,13 @@ function renderPeople(people) {
       if (state.data.kind === "cross_region") {
         const cases = relatedCases(person);
         const kinds = [...new Set(cases.map((item) => item.recordKind))];
+        const unitSummary = Object.entries(person.businessUnitCounts || {})
+          .map(([unit, count]) => `${unit.replace("产品事业部", "")}${count}次`)
+          .join(" / ");
         return `<button class="person-card" data-person-id="${escapeHtml(person.id)}">
           <header><div><p class="eyebrow">${escapeHtml(pluralRoleDisplay(person))}</p><h3>${escapeHtml(person.name)}</h3></div><span class="rule-flag">${escapeHtml(kinds.join(" / ") || "记录")}</span></header>
-          <p>记录 ${person.caseCount} 次 · 关联 ${cases.length} 条案件</p>
-          <div class="card-meta"><span class="rule-flag">${person.caseCount > 1 ? "可查看累计处罚推算" : "单次记录"}</span></div>
+          <p>记录 ${person.caseCount} 次${unitSummary ? ` · ${unitSummary}` : ""}</p>
+          <div class="card-meta"><span class="rule-flag">按事业部/产品线分别累计</span></div>
         </button>`;
       }
       return `<button class="person-card" data-person-id="${escapeHtml(person.id)}">
@@ -877,7 +959,12 @@ function crossCalculatorSection(person, history) {
   const scenarios = crossScenariosFor(person);
   if (!scenarios.length) return "";
   const scenario = defaultCrossScenario(person, scenarios);
-  const count = defaultOccurrenceCount(person, history, scenario);
+  const calculationUnits = Object.keys(person.businessUnitCounts || {});
+  const defaultUnit = calculationUnits[0] || "";
+  const unitHistory = defaultUnit
+    ? history.filter(({ item }) => item.calculationUnit === defaultUnit)
+    : history;
+  const count = defaultOccurrenceCount(person, unitHistory, scenario);
   return `<section class="detail-section" id="cross-calculator">
     <p class="eyebrow">RULE CALCULATOR</p>
     <h3>下一次处罚推算</h3>
@@ -887,6 +974,13 @@ function crossCalculatorSection(person, history) {
         <select id="cross-scenario">
           ${scenarios
             .map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === scenario.id ? "selected" : ""}>${escapeHtml(item.label)}</option>`)
+            .join("")}
+        </select>
+      </label>
+      <label>事业部/产品线
+        <select id="cross-calculation-unit">
+          ${calculationUnits
+            .map((unit) => `<option value="${escapeHtml(unit)}">${escapeHtml(unit)}</option>`)
             .join("")}
         </select>
       </label>
@@ -925,8 +1019,12 @@ function bindCrossCalculator(person, history) {
   const scenarios = crossScenariosFor(person);
   const update = (resetCount = false) => {
     const scenario = scenarios.find((item) => item.id === scenarioSelect.value) || scenarios[0];
+    const calculationUnit = el("cross-calculation-unit")?.value || "";
+    const unitHistory = calculationUnit
+      ? history.filter(({ item }) => item.calculationUnit === calculationUnit)
+      : history;
     if (resetCount) {
-      el("cross-count").value = defaultOccurrenceCount(person, history, scenario);
+      el("cross-count").value = defaultOccurrenceCount(person, unitHistory, scenario);
     }
     el("cross-store-rate-field").hidden = scenario.kind !== "store";
     el("cross-dealer-region-field").hidden = scenario.kind !== "dealer";
@@ -950,11 +1048,183 @@ function bindCrossCalculator(person, history) {
     </div>`;
   };
   scenarioSelect.addEventListener("change", () => update(true));
-  ["cross-count", "cross-store-rate", "cross-dealer-region", "cross-serious"].forEach((id) => {
+  ["cross-count", "cross-calculation-unit", "cross-store-rate", "cross-dealer-region", "cross-serious"].forEach((id) => {
     el(id).addEventListener("input", () => update(false));
-    el(id).addEventListener("change", () => update(false));
+    el(id).addEventListener("change", () => update(id === "cross-calculation-unit"));
   });
   update(false);
+}
+
+function localDateString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function normalizedRegion(value) {
+  return String(value || "").replace(/\s+/g, "");
+}
+
+function assessmentPeople() {
+  const role = el("assessment-role").value;
+  return (state.data?.people || []).filter((person) =>
+    personMatchesRole({ ...person, roleCategory: null }, role),
+  );
+}
+
+function renderAssessmentOptions() {
+  if (!state.data || state.data.kind !== "cross_region") return;
+  const role = el("assessment-role").value;
+  const people = assessmentPeople();
+  const options = [];
+  for (const person of people) {
+    options.push(`<option value="${escapeHtml(person.name)}">${escapeHtml(pluralRoleDisplay(person))}</option>`);
+    if (role === "dealer") {
+      for (const alias of person.aliases || []) {
+        if (alias !== person.name) {
+          options.push(`<option value="${escapeHtml(alias)}" label="${escapeHtml(person.name)} · 历史商号"></option>`);
+        }
+      }
+      for (const owner of person.ownerNames || []) {
+        options.push(`<option value="${escapeHtml(owner)}" label="${escapeHtml(person.name)} · 负责人"></option>`);
+      }
+    }
+  }
+  el("assessment-entity-options").innerHTML = options.join("");
+  populateAssessmentUnits();
+}
+
+function findAssessmentPerson() {
+  const role = el("assessment-role").value;
+  const query = compactMerchantName(el("assessment-entity").value);
+  if (!query) return null;
+  return assessmentPeople().find((person) => {
+    const terms = [
+      person.name,
+      ...(person.aliases || []),
+      ...(person.ownerNames || []),
+    ];
+    return terms.some((term) => compactMerchantName(term) === query);
+  });
+}
+
+function compactMerchantName(value) {
+  return String(value || "").replace(/\s+/g, "");
+}
+
+function populateAssessmentUnits() {
+  const person = findAssessmentPerson();
+  const units = person ? Object.keys(person.businessUnitCounts || {}) : [];
+  el("assessment-unit").innerHTML = units
+    .map((unit) => `<option value="${escapeHtml(unit)}">${escapeHtml(unit)}</option>`)
+    .join("");
+  if (person && el("assessment-entity").value !== person.name) {
+    el("assessment-entity").value = person.name;
+  }
+}
+
+function runAssessment() {
+  const person = findAssessmentPerson();
+  const unit = el("assessment-unit").value;
+  const quantity = Number(el("assessment-quantity").value);
+  const targetRegion = normalizedRegion(el("assessment-target-region").value);
+  const plannedDate = el("assessment-date").value || localDateString();
+  const result = el("assessment-result");
+  const priorList = el("assessment-prior-list");
+
+  if (!person || !unit || !targetRegion || !(quantity > 0)) {
+    result.innerHTML = `<div class="assessment-placeholder"><strong>信息不完整</strong><span>请确认对象、事业部/产品线、数量和本次被窜货区域。</span></div>`;
+    priorList.innerHTML = "";
+    return;
+  }
+
+  const year = plannedDate.slice(0, 4);
+  const prior = relatedCases(person)
+    .filter(
+      (item) =>
+        item.calculationUnit === unit &&
+        (item.documentDate || "").startsWith(year) &&
+        (item.documentDate || "") <= plannedDate,
+    )
+    .sort((a, b) => (b.documentDate || "").localeCompare(a.documentDate || ""));
+  const priorQuantity = prior.reduce(
+    (sum, item) => sum + Number(item.quantityTotal || 0),
+    0,
+  );
+  const totalQuantity = priorQuantity + quantity;
+  const totalOccurrences = prior.length + 1;
+  const regions = new Set(
+    prior.map((item) => normalizedRegion(item.targetRegion)).filter(Boolean),
+  );
+  regions.add(targetRegion);
+  const sameRegionPriorQuantity = prior
+    .filter((item) => normalizedRegion(item.targetRegion) === targetRegion)
+    .reduce((sum, item) => sum + Number(item.quantityTotal || 0), 0);
+  const sameRegionQuantity = sameRegionPriorQuantity + quantity;
+
+  const singleRegionThreshold = sameRegionQuantity >= 5;
+  const crossRegionThreshold =
+    regions.size >= 2 && (totalOccurrences >= 3 || totalQuantity >= 5);
+  const shouldPenalize = singleRegionThreshold || crossRegionThreshold;
+  const reasons = [];
+  if (singleRegionThreshold) {
+    reasons.push(
+      `本年度同一被窜货区域“${targetRegion}”累计${sameRegionQuantity}箱，已达到同一区域累计5箱的处罚认定标准。`,
+    );
+  } else {
+    reasons.push(
+      `本年度同一被窜货区域“${targetRegion}”累计${sameRegionQuantity}箱，尚未达到同一区域累计5箱的标准。`,
+    );
+  }
+  if (regions.size >= 2) {
+    reasons.push(
+      `本年度涉及${regions.size}个不同被窜货区域，累计${totalOccurrences}次、${totalQuantity}箱。`,
+    );
+    if (totalOccurrences >= 3) {
+      reasons.push(`不同区域累计次数${totalOccurrences}次，已达到3次标准。`);
+    }
+    if (totalQuantity >= 5) {
+      reasons.push(`不同区域累计数量${totalQuantity}箱，已达到5箱标准。`);
+    }
+  }
+  if (!shouldPenalize) {
+    reasons.push("同一区域累计未达到5箱，且不同区域累计次数和累计数量均未达到处罚标准，本次按整改处理。");
+  }
+
+  result.innerHTML = `
+    <div class="assessment-summary">
+      <div class="meta-box"><span>认定对象</span><strong>${escapeHtml(person.name)}</strong></div>
+      <div class="meta-box"><span>事业部/产品线</span><strong>${escapeHtml(unit)}</strong></div>
+      <div class="meta-box"><span>本年度原有记录</span><strong>${prior.length}次 / ${priorQuantity.toLocaleString("zh-CN")}箱</strong></div>
+      <div class="meta-box"><span>计入本次后</span><strong>${totalOccurrences}次 / ${totalQuantity.toLocaleString("zh-CN")}箱</strong></div>
+      <div class="meta-box"><span>本区域年度累计</span><strong>${sameRegionQuantity.toLocaleString("zh-CN")}箱</strong></div>
+      <div class="meta-box"><span>涉及被窜货区域</span><strong>${regions.size}个</strong></div>
+      <div class="meta-box"><span>本次查收</span><strong>${quantity.toLocaleString("zh-CN")}箱</strong></div>
+    </div>
+    <div class="assessment-decision ${shouldPenalize ? "penalty" : ""}">
+      <span class="eyebrow">认定结论</span>
+      <strong>${shouldPenalize ? "认定违规，按处罚文件处理" : "未达处罚标准，按整改处理"}</strong>
+      <ol class="rule-steps">${reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join("")}</ol>
+    </div>
+    <div class="assessment-equation">
+      原有 ${prior.length} 次 / ${priorQuantity.toLocaleString("zh-CN")}箱 ＋ 本次 ${quantity.toLocaleString("zh-CN")}箱 ＝ 本年度累计 ${totalOccurrences} 次 / ${totalQuantity.toLocaleString("zh-CN")}箱
+    </div>
+    <p class="rule-note">累计口径：同一对象＋同一事业部/产品线＋同一年度。以上包含底表已记录的处罚、整改、规劝记录；如历史记录属于免责不计数，需人工剔除后再认定。</p>
+  `;
+  priorList.innerHTML = prior.length
+    ? `<h3>本年度原有记录</h3>${prior
+        .map(
+          (item) => `<button class="prior-item" type="button" data-case-id="${escapeHtml(item.id)}">
+            <strong>${formatDate(item.documentDate)}</strong>
+            <span>${escapeHtml(item.recordKind)}</span>
+            <span>${escapeHtml(item.targetRegion || "目标区域未注明")} · ${Number(item.quantityTotal || 0).toLocaleString("zh-CN")}箱</span>
+            <span>${escapeHtml(item.documentNumber || "")}</span>
+          </button>`,
+        )
+        .join("")}`
+    : "";
 }
 
 function renderPersonDrawer(personId) {
@@ -972,7 +1242,7 @@ function renderPersonDrawer(personId) {
         <p>${escapeHtml(item.issue || "—")}</p>
         <div class="card-meta">${
           isCross
-            ? `${caseBadge(item)}<span class="person-chip">${Number(item.quantityTotal || 0).toLocaleString("zh-CN")}箱</span>`
+            ? `${caseBadge(item)}<span class="person-chip">${escapeHtml(item.businessUnit || item.calculationUnit)}</span><span class="person-chip">${Number(item.quantityTotal || 0).toLocaleString("zh-CN")}箱</span>`
             : `${sanctionBadge(entry.sanctionLevel)}<span class="person-chip">罚款 ${formatMoney(entry.fine)}</span><span class="person-chip">退赔 ${formatMoney(entry.compensation)}</span>`
         }</div>
       </div>`,
@@ -985,6 +1255,11 @@ function renderPersonDrawer(personId) {
       0,
     );
     const companies = [...new Set(related.map((item) => item.company))];
+    const unitSummary = Object.entries(person.businessUnitCounts || {})
+      .map(([unit, count]) => `${unit} ${count}次`)
+      .join("；");
+    const aliasText = (person.aliases || []).join("、");
+    const ownerText = (person.ownerNames || []).join("、");
     openDrawer(`
       <section class="detail-section">
         <p class="eyebrow">OBJECT PROFILE</p>
@@ -994,9 +1269,10 @@ function renderPersonDrawer(personId) {
           <div class="meta-box"><span>记录数</span><strong>${person.caseCount}次</strong></div>
           <div class="meta-box"><span>处理类型</span><strong>${escapeHtml(kinds.join(" / ") || "—")}</strong></div>
           <div class="meta-box"><span>关联窜货数量</span><strong>${quantity.toLocaleString("zh-CN")}箱</strong></div>
-          <div class="meta-box"><span>涉及公司</span><strong>${escapeHtml(companies.join("、") || "—")}</strong></div>
-          <div class="meta-box"><span>累计提示</span><strong>${person.caseCount > 1 ? "可进行累计处罚推算" : "单次记录"}</strong></div>
+          <div class="meta-box"><span>事业部累计</span><strong>${escapeHtml(unitSummary || "—")}</strong></div>
+          <div class="meta-box"><span>累计口径</span><strong>事业部/产品线分别计算</strong></div>
         </div>
+        ${aliasText || ownerText ? `<div class="card-meta">${aliasText ? `<span class="person-chip">历史商号：${escapeHtml(aliasText)}</span>` : ""}${ownerText ? `<span class="person-chip">负责人：${escapeHtml(ownerText)}</span>` : ""}</div>` : ""}
       </section>
       <section class="detail-section">
         <h3>处理记录</h3>
@@ -1067,6 +1343,7 @@ function switchView(view) {
   });
   el("cases-view").hidden = view !== "cases";
   el("people-view").hidden = view !== "people";
+  el("assessment-view").hidden = view !== "assessment";
 }
 
 function bindEvents() {
@@ -1115,6 +1392,21 @@ function bindEvents() {
     switchView("cases");
   });
 
+  el("assessment-role").addEventListener("change", () => {
+    el("assessment-entity").value = "";
+    el("assessment-unit").innerHTML = "";
+    el("assessment-prior-list").innerHTML = "";
+    el("assessment-result").innerHTML =
+      '<div class="assessment-placeholder"><strong>填写本次查收情况</strong><span>系统将汇总同一对象、同一事业部/产品线的本年度历史记录。</span></div>';
+    renderAssessmentOptions();
+  });
+  el("assessment-entity").addEventListener("input", populateAssessmentUnits);
+  el("assessment-entity").addEventListener("change", populateAssessmentUnits);
+  el("assessment-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    runAssessment();
+  });
+
   document.querySelectorAll(".nav-button").forEach((button) => {
     button.addEventListener("click", () => switchView(button.dataset.view));
   });
@@ -1128,21 +1420,18 @@ function bindEvents() {
   ];
   filterBindings.forEach(([id, key]) => {
     const input = el(id);
-    input.addEventListener("input", () => {
+    const applyFilter = () => {
       state.filters[key] = input.value.trim();
       if (key === "role") syncPersonOptionsToRole();
       state.pages.cases = 1;
       state.pages.people = 1;
       if (state.data.kind === "cross_region") renderHierarchyTabs();
       renderAll();
-    });
+    };
+    input.addEventListener("input", applyFilter);
     input.addEventListener("change", () => {
-      state.filters[key] = input.value.trim();
-      if (key === "role") syncPersonOptionsToRole();
-      state.pages.cases = 1;
-      state.pages.people = 1;
-      if (state.data.kind === "cross_region") renderHierarchyTabs();
-      renderAll();
+      if (state.filters[key] === input.value.trim()) return;
+      applyFilter();
     });
   });
 
@@ -1175,10 +1464,29 @@ function bindEvents() {
   });
 
   document.addEventListener("click", (event) => {
+    const specialTab = event.target.closest("[data-special-type-tab]");
+    if (specialTab) {
+      state.filters.specialType = specialTab.dataset.specialTypeTab || "";
+      state.pages.cases = 1;
+      state.pages.people = 1;
+      renderHierarchyTabs();
+      renderAll();
+      return;
+    }
     const companyTab = event.target.closest("[data-company-tab]");
     if (companyTab) {
       state.filters.company = companyTab.dataset.companyTab || "";
+      state.filters.businessUnit = "";
       el("company-filter").value = state.filters.company;
+      state.pages.cases = 1;
+      state.pages.people = 1;
+      renderHierarchyTabs();
+      renderAll();
+      return;
+    }
+    const unitTab = event.target.closest("[data-business-unit-tab]");
+    if (unitTab) {
+      state.filters.businessUnit = unitTab.dataset.businessUnitTab || "";
       state.pages.cases = 1;
       state.pages.people = 1;
       renderHierarchyTabs();

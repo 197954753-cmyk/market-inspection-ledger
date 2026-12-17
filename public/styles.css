@@ -744,6 +744,120 @@ tbody tr:last-child td {
   opacity: 0.4;
 }
 
+.assessment-layout {
+  display: grid;
+  grid-template-columns: minmax(18rem, 0.8fr) minmax(22rem, 1.2fr);
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.assessment-form,
+.assessment-result,
+.assessment-placeholder {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #f8fbf9;
+}
+
+.assessment-form {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.assessment-form .primary-button {
+  margin-top: 0.2rem;
+}
+
+.assessment-result {
+  min-height: 20rem;
+}
+
+.assessment-placeholder {
+  display: grid;
+  place-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.assessment-placeholder strong {
+  color: var(--ink);
+}
+
+.assessment-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.assessment-decision {
+  margin-top: 0.85rem;
+  padding: 1rem;
+  border-radius: 0.9rem;
+  background: var(--green-soft);
+}
+
+.assessment-decision.penalty {
+  background: #fff0e7;
+}
+
+.assessment-decision strong {
+  display: block;
+  color: var(--green-dark);
+  font-size: 1.25rem;
+}
+
+.assessment-decision.penalty strong {
+  color: #a43d16;
+}
+
+.assessment-decision p {
+  margin: 0.45rem 0 0;
+  color: #365243;
+  line-height: 1.65;
+  font-size: 0.82rem;
+}
+
+.assessment-equation {
+  margin: 0.85rem 0 0;
+  padding: 0.8rem 0.9rem;
+  border-left: 3px solid var(--green);
+  background: #eef6f1;
+  color: #334a3d;
+  font-size: 0.84rem;
+  line-height: 1.7;
+}
+
+.assessment-prior-list {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.prior-item {
+  display: grid;
+  grid-template-columns: 6.2rem 5.5rem 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: white;
+  color: inherit;
+  text-align: left;
+}
+
+.prior-item:hover {
+  background: #f5faf7;
+}
+
+.prior-item span {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
 .drawer-backdrop {
   position: fixed;
   z-index: 40;
@@ -1124,6 +1238,18 @@ tbody tr:last-child td {
 
   .meta-grid,
   .calculator-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .assessment-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .assessment-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .prior-item {
     grid-template-columns: 1fr 1fr;
   }
 

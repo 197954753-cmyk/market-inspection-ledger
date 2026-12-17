@@ -58,6 +58,7 @@
         <nav class="main-nav" aria-label="主要功能">
           <button class="nav-button active" data-view="cases">案件台账</button>
           <button class="nav-button" data-view="people">人员累计</button>
+          <button id="assessment-nav" class="nav-button" data-view="assessment" hidden>累计认定</button>
         </nav>
         <div class="topbar-actions">
           <select id="ledger-switcher" class="ledger-switcher" aria-label="切换台账">
@@ -102,6 +103,14 @@
             <div class="hierarchy-row">
               <span class="hierarchy-label">处理类型</span>
               <div id="record-kind-tabs" class="hierarchy-tabs"></div>
+            </div>
+            <div id="business-unit-hierarchy" class="hierarchy-row" hidden>
+              <span class="hierarchy-label">事业部</span>
+              <div id="business-unit-tabs" class="hierarchy-tabs"></div>
+            </div>
+            <div id="special-type-hierarchy" class="hierarchy-row" hidden>
+              <span class="hierarchy-label">专项类型</span>
+              <div id="special-type-tabs" class="hierarchy-tabs"></div>
             </div>
           </div>
           <div class="filter-grid">
@@ -217,6 +226,56 @@
             <strong>没有符合条件的人员</strong>
             <span>尝试清空筛选条件或更换关键词。</span>
           </div>
+        </section>
+
+        <section id="assessment-view" class="content-view" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CUMULATIVE ASSESSMENT</p>
+              <h2>倒窜货累计认定</h2>
+            </div>
+            <p class="result-count">依据《倒窜货管理办法》第七条</p>
+          </div>
+          <div class="assessment-layout">
+            <form id="assessment-form" class="assessment-form">
+              <label>
+                认定对象
+                <select id="assessment-role">
+                  <option value="store">签约终端门店</option>
+                  <option value="dealer">经销商</option>
+                </select>
+              </label>
+              <label>
+                经销商商号/门店名称
+                <input id="assessment-entity" list="assessment-entity-options" placeholder="输入或选择名称" autocomplete="off" />
+                <datalist id="assessment-entity-options"></datalist>
+              </label>
+              <label>
+                事业部/产品线
+                <select id="assessment-unit"></select>
+              </label>
+              <label>
+                本次查收数量（箱）
+                <input id="assessment-quantity" type="number" min="0.01" step="0.01" value="1" />
+              </label>
+              <label>
+                本次被窜货区域
+                <input id="assessment-target-region" placeholder="例如：徽成大区/礼县" />
+              </label>
+              <label>
+                拟处理日期
+                <input id="assessment-date" type="date" />
+              </label>
+              <button class="primary-button" type="submit">开始累计认定</button>
+            </form>
+            <div id="assessment-result" class="assessment-result">
+              <div class="assessment-placeholder">
+                <strong>填写本次查收情况</strong>
+                <span>系统将汇总同一对象、同一事业部/产品线的本年度历史记录。</span>
+              </div>
+            </div>
+          </div>
+          <div id="assessment-prior-list" class="assessment-prior-list"></div>
         </section>
       </main>
 
